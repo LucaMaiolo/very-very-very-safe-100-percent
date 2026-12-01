@@ -41,7 +41,9 @@ assert c.post("/t", data="x" * 3000, content_type="application/json").status_cod
 # a bot UA is flagged and kept separate, without changing what's served to it
 bot = m.app.test_client()
 rb = bot.get("/r/demo", headers={"User-Agent": "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)"})
-assert rb.status_code == 200 and rb.data == r.data[:0] or True  # page itself is unaffected
+assert rb.status_code == 200  # page itself is unaffected: same notice, same redirect
+assert b"Security class demo" in rb.data and b"url=https://example.com" in rb.data
+assert b'location.replace("https://example.com")' in rb.data
 assert m._mem["visits"][-1]["is_bot"] is True
 
 # admin: auth, grouping into tabs by device, bot tab separate, device map pin, labels escaped
@@ -71,6 +73,13 @@ assert b"wikipedia.org/wiki/IP_address" in c.get("/r/quiz").data
 assert c.post("/admin/link", json={"name": "demo", "url": "https://a.com"}, headers=AUTH).status_code == 204
 assert b'url=https://a.com"' in c.get("/r/demo").data  # admin override beats the built-in default
 assert b"/r/quiz" in c.get("/admin", headers=AUTH).data
+
+# a destination with a query string: HTML-escaped in the meta tag, raw (JSON) in the script redirect
+Q = {"name": "q", "url": "https://example.com/s?a=1&b=2"}
+assert c.post("/admin/link", json=Q, headers=AUTH).status_code == 204
+rq = c.get("/r/q").data
+assert b'url=https://example.com/s?a=1&amp;b=2"' in rq
+assert b'location.replace("https://example.com/s?a=1&b=2")' in rq
 
 # without a proxy header the header is ignored
 m.TRUST_PROXY = False

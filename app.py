@@ -217,7 +217,7 @@ fetch("/t", {{method: "POST", keepalive: true, headers: {{"Content-Type": "appli
     viewport: innerWidth + "x" + innerHeight, pixel_ratio: devicePixelRatio}})}});  // keepalive: survives the redirect
 let n = 5, el = document.getElementById("n");
 setInterval(() => {{ if (n > 0) el.textContent = --n; }}, 1000);
-setTimeout(() => location.replace("{dest}"), 5000);
+setTimeout(() => location.replace({dest_js}), 5000);
 </script>
 </body>
 </html>
@@ -227,7 +227,10 @@ def render(vid, dest, ip, g, ua, ts):
     # escape: the User-Agent header is attacker-controlled
     e = html.escape
     place = ", ".join(x for x in (g["city"], g["region"], g["country"]) if x) or "unknown"
-    return NOTICE.format(vid=vid, dest=e(dest), ip=e(ip), place=e(place),
+    # inside <script> the browser doesn't decode HTML entities, so the JS copy of dest is a JSON string
+    # literal instead ("<" escaped so the URL can't close the script tag)
+    dest_js = json.dumps(dest).replace("<", "\\u003c")
+    return NOTICE.format(vid=vid, dest=e(dest), dest_js=dest_js, ip=e(ip), place=e(place),
                          isp=e(g["isp"] or "unknown"), ua=e(ua), ts=ts)
 
 HOME = """<!doctype html><html lang=en><meta charset=utf-8>
